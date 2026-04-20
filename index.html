@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.5, user-scalable=yes">
+    <title>水下智能巡检 · 仿生机器鱼</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+</head>
+
+<body>
+    <!-- 登录界面-->
+    <div id="loginPage" class="login-container">
+        <div class="login-header">
+            <i class="fas fa-fish"></i>
+            <h1>智慧巡检</h1>
+            <p>智能仿生机器鱼 · 操控中心</p>
+        </div>
+        <div class="login-form">
+            <div class="input-group">
+                <label><i class="fas fa-user"></i> 用户名</label>
+                <input type="text" id="username" value="operator" placeholder="请输入用户名">
+            </div>
+            <div class="input-group">
+                <label><i class="fas fa-lock"></i> 密码</label>
+                <input type="password" id="password" value="123456" placeholder="请输入密码">
+            </div>
+            <div id="loginError" class="login-error"></div>
+            <button class="login-btn" id="loginBtn"><i class="fas fa-arrow-right-to-bracket"></i> 进入系统</button>
+        </div>
+    </div>
+
+    <!-- 主界面 -->
+    <div id="mainApp" class="main-container">
+        <div class="navbar">
+            <div class="logo-area">
+                <i class="fas fa-fish"></i>
+                <span>ROBOFISH · 水下智能巡检</span>
+            </div>
+            <div class="nav-tabs">
+                <button class="tab-btn active" id="tabControl"><i class="fas fa-gamepad"></i> 机器鱼控制</button>
+                <button class="tab-btn" id="tabWater"><i class="fas fa-droplet"></i> 水下环境</button>
+                <button class="tab-btn" id="tabFish"><i class="fas fa-fish"></i> 鱼群分析</button>
+            </div>
+            <button class="logout-btn" id="logoutBtn"><i class="fas fa-sign-out-alt"></i> 退出</button>
+            <div class="time-display">
+                <i class="fas fa-clock"></i>
+                <span id="currentTime"></span>
+            </div>
+            <div class="system-status">
+                <span id="wsStatusWrapper" class="status-offline">
+                    <i class="fas fa-circle status-dot"></i>
+                    数据: <span id="wsStatusText" style="font-weight: 600;">离线</span>
+                </span>
+                <span id="manualReconnectBtn" class="reconnect-btn" title="手动重连服务器">
+                    <i class="fas fa-plug"></i> 重连
+                </span>
+            </div>
+            <div class="notification-area">
+                <div class="notification-icon" id="notificationIcon">
+                    <i class="fas fa-bell"></i>
+                    <span class="notification-badge" id="notificationBadge">0</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="notification-container" id="notificationContainer"></div>
+
+        <div class="notification-list" id="notificationList" style="display: none;">
+            <div class="notification-header">
+                <h3>异常通知</h3>
+                <button class="notification-close" id="notificationClose">&times;</button>
+            </div>
+            <div class="notification-content" id="notificationContent"></div>
+            <div class="notification-footer">
+                <button class="notification-clear" id="notificationClear">清空所有</button>
+            </div>
+        </div>
+
+        <!-- 水质健康报告弹窗 -->
+        <div class="water-health-report-modal" id="waterHealthReportModal" style="display: none;">
+            <div class="report-content">
+                <div class="report-header">
+                    <h3>水质健康报告</h3>
+                    <button class="report-close" id="closeWaterHealthReport">&times;</button>
+                </div>
+                <div class="report-body" id="waterHealthReportBody">
+                    <!-- 报告内容将通过JavaScript动态生成 -->
+                </div>
+            </div>
+        </div>
+
+        <div class="warning-bar" id="warningBar" style="display: none;">
+            <div class="warning-content">
+                <i class="fas fa-exclamation-triangle"></i>
+                <span id="warningMessage"></span>
+                <button class="warning-close" id="warningClose">&times;</button>
+            </div>
+        </div>
+
+        <div class="panel-container">
+            <!-- ========== 机器鱼控制模块 ========== -->
+            <div id="controlPanel" class="module-panel" style="display: block;">
+                <div class="control-grid">
+                    <div class="card video-card">
+                        <h3><i class="fas fa-video"></i> 水下实时影像</h3>
+                        <div class="image">
+                            <video src="w2.mp4" autoplay muted loop
+                                style="width: 100%; height: 100%; object-fit: cover; border-radius: 1.8rem;"></video>
+                        </div>
+                        <div style="display: block; min-height: 0;">
+                            <h4 style="color:#e0f0ff; margin-bottom:1rem;margin-top:1rem;"><i class="fas fa-water"></i>
+                                水域环境分析</h4>
+                            <div class="water-analysis-box" id="waterAnalysisText">分析中...</div>
+                        </div>
+                    </div>
+
+                    <div class="card right-status-card">
+                        <h3><i class="fas fa-info-circle"></i> 系统状态与运动</h3>
+                        <div class="direction-panel">
+                            <div class="direction-title-with-light">
+                                <span><i class="fas fa-arrows-up-down-left-right"></i>远程控制</span>
+                                <div class="light-toggle-small">
+                                    <span><i class="fas fa-lightbulb"></i>探照灯</span>
+                                    <label class="toggle-switch toggle-small"><input type="checkbox" id="lightSwitch"
+                                            checked><span class="slider"></span></label>
+                                </div>
+                            </div>
+                            <div class="keypad-modern">
+                                <div class="keypad-row-modern">
+                                    <button class="key-btn-modern" id="btn-forward"><i
+                                            class="fas fa-arrow-up"></i><span>前进</span></button>
+                                </div>
+                                <div class="keypad-row-modern">
+                                    <button class="key-btn-modern" id="btn-left"><i
+                                            class="fas fa-arrow-left"></i><span>向左</span></button>
+
+                                    <!-- 【修改点】：添加了 ID -->
+                                    <button class="key-btn-modern" id="btn-up"><i
+                                            style="font-style: normal; font-family: Tahoma, sans-serif; font-weight: bold;">U</i><span>上浮</span></button>
+                                    <button class="key-btn-modern" id="btn-down"><i
+                                            style="font-style: normal; font-family: Tahoma, sans-serif; font-weight: bold;">O</i><span>下潜</span></button>
+
+                                    <button class="key-btn-modern" id="btn-right"><i
+                                            class="fas fa-arrow-right"></i><span>向右</span></button>
+                                </div>
+                                <div class="keypad-row-modern">
+                                    <button class="key-btn-modern" id="btn-backward"><i
+                                            class="fas fa-arrow-down"></i><span>后退</span></button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="status-items-grid">
+                            <div class="status-badge">
+                                <div class="badge-header"><i class="fas fa-tachograph-digital"></i> 运动状态</div>
+                                <div class="state-pill-group">
+                                    <span class="state-pill">巡航</span>
+                                    <span class="state-pill">避障</span>
+                                    <span class="state-pill">充电</span>
+                                    <span class="state-pill active">待机</span>
+                                </div>
+                            </div>
+                            <div class="status-badge">
+                                <div class="badge-header"><i class="fas fa-location-dot"></i> 当前深度</div>
+                                <div class="depth-modern">
+                                    <span class="depth-value">25.0</span>
+                                    <span class="depth-unit">cm</span>
+                                </div>
+                            </div>
+                            <div class="status-badge">
+                                <div class="badge-header"><i class="fas fa-battery-three-quarters"></i> 电量</div>
+                                <div class="battery-modern">
+                                    <span class="percentage">75%</span>
+                                    <div class="battery-bar">
+                                        <div class="battery-fill" style="width:75%"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ========== 水下环境模块 ========== -->
+            <div id="waterPanel" class="module-panel" style="display: none;">
+                <div class="water-grid">
+                    <div class="data-panel">
+                        <div class="panel-header">
+                            <h3><i class="fas fa-chart-line"></i> 实时水质监测</h3>
+                            <button class="pause-btn" id="pauseWaterBtn">⏸️ 暂停更新</button>
+                        </div>
+                        <div class="charts-grid">
+                            <div class="chart-card">
+                                <div class="chart-title"><i class="fas fa-water"></i>&nbsp;&nbsp;&nbsp;水深<span
+                                        id="currDepth">--.-</span> cm</div>
+                                <div id="chartDepth" class="chart-container"></div>
+                            </div>
+                            <div class="chart-card">
+                                <div class="chart-title"><i class="fas fa-water"></i>&nbsp;&nbsp;&nbsp;浊度<span
+                                        id="currTurbidity">--.-</span>%</div>
+                                <div id="chartTurbidity" class="chart-container"></div>
+                            </div>
+                            <div class="chart-card">
+                                <div class="chart-title"><i class="fas fa-water"></i>&nbsp;&nbsp;&nbsp;TDS<span
+                                        id="currTDS">--.-</span> ppm</div>
+                                <div id="chartTDS" class="chart-container"></div>
+                            </div>
+                            <div class="chart-card">
+                                <div class="chart-title"><i class="fas fa-paint-brush"></i>&nbsp;&nbsp;&nbsp;pH值<span
+                                        id="currPh">--.--</span></div>
+                                <div id="chartPh" class="chart-container"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="history-panel">
+                        <div class="history-card">
+                            <h2><i class="fas fa-history"></i> 历史检测记录</h2>
+                            <div class="table-wrapper">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>时间</th>
+                                            <th>水深(cm)</th>
+                                            <th>浊度(%)</th>
+                                            <th>TDS(ppm)</th>
+                                            <th>pH</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="historyTableBody"></tbody>
+                                </table>
+                            </div>
+                            <div class="footer-note">⏱ 最近14条记录 · 实时刷新</div>
+                        </div>
+
+                        <div class="analysis-card">
+                            <h2><i class="fas fa-chart-bar"></i> 实时数据分析</h2>
+                            <div class="stats-grid">
+                                <div class="un-normal">
+                                    <div class="alert-list">
+                                        <div class="alert-item normal">
+                                            <div class="alert-icon"><i class="fas fa-check-circle"></i></div>
+                                            <div class="alert-content">
+                                                <div class="alert-title">水深正常</div>
+                                                <div class="alert-desc">当前深度在安全范围内</div>
+                                            </div>
+                                        </div>
+                                        <div class="alert-item warning">
+                                            <div class="alert-icon"><i class="fas fa-exclamation-circle"></i></div>
+                                            <div class="alert-content">
+                                                <div class="alert-title">浊度偏高</div>
+                                                <div class="alert-desc">建议检查水体情况</div>
+                                            </div>
+                                        </div>
+                                        <div class="alert-item normal">
+                                            <div class="alert-icon"><i class="fas fa-check-circle"></i></div>
+                                            <div class="alert-content">
+                                                <div class="alert-title">TDS正常</div>
+                                                <div class="alert-desc">溶解固体含量在正常范围</div>
+                                            </div>
+                                        </div>
+                                        <div class="alert-item normal">
+                                            <div class="alert-icon"><i class="fas fa-check-circle"></i></div>
+                                            <div class="alert-content">
+                                                <div class="alert-title">pH正常</div>
+                                                <div class="alert-desc">酸碱度在适宜范围内</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="score-record-container">
+                                    <div class="water-score">
+                                        <h3><i class="fas fa-chart-bar"></i>&nbsp;&nbsp;水质健康分</h3>
+                                        <div class="health-score-container">
+                                            <div class="score-circle">
+                                                <svg class="score-ring" width="200" height="200">
+                                                    <circle cx="100" cy="100" r="80" fill="none"
+                                                        stroke="rgba(8, 32, 44, 0.3)" stroke-width="12" />
+                                                    <circle id="score-progress" cx="100" cy="100" r="80" fill="none"
+                                                        stroke="#8de05a" stroke-width="12" stroke-linecap="round"
+                                                        stroke-dasharray="502.4" stroke-dashoffset="0"
+                                                        transform="rotate(-90 100 100)" />
+                                                </svg>
+                                                <div class="score-content">
+                                                    <div id="healthScore" class="score-number">85</div>
+                                                    <div id="healthLevel" class="score-level">良</div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="abnormal-record">
+                                        <h3><i class="fas fa-chart-line"></i> 水质分析记录</h3>
+                                        <div class="abnormal-table-container">
+                                            <table class="abnormal-table">
+                                                <thead>
+                                                    <tr>
+                                                        <th>时间</th>
+                                                        <th>水质健康分</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody id="abnormalList"></tbody>
+                                            </table>
+                                        </div>
+                                        <div class="abnormal-record-footer"><i class="fas fa-info-circle"></i> 点击记录查看详情
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ========== 鱼群分析模块 ========== -->
+            <div id="fishPanel" class="module-panel" style="display: none;">
+                <div class="fish-grid">
+
+                    <div class="card fish-recognition-main">
+                        <div class="fish-recognition-top">
+                            <!-- 左侧：鱼类识别 -->
+                            <div class="fish-recognition-section">
+                                <div class="fishHead"
+                                    style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+                                    <h3 style="margin:0;"><i class="fas fa-fish"></i> 鱼类识别</h3>
+                                    <button class="fish-stats-btn" id="startFishRecognitionBtn"
+                                        style="position:static; margin:0;"><i class="fas fa-play"></i> 开始识别</button>
+                                </div>
+                                <div class="fish-latest-card">
+                                    <div class="fish-latest-top">
+                                        <span id="fishStatus"><i class="fas fa-fish" style="color:#8de05a;"></i>
+                                            识别出</span>
+                                    </div>
+                                    <div class="fish-latest-center" id="latestFishName">--</div>
+                                    <div class="fish-latest-bottom">
+                                        <div class="conf" id="latestFishConf">置信度: --</div>
+                                        <div class="time" id="latestFishTime">识别时间: --</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 右侧：上传图片识别 -->
+                            <div class="fish-recognition-section">
+                                <div class="fishHead"
+                                    style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+                                    <h3 style="margin:0;"><i class="fas fa-upload"></i> 上传图片识别</h3>
+                                    <button class="fish-stats-btn" id="uploadRecognitionBtn"
+                                        style="position:static; margin:0;"><i class="fas fa-magic"></i> 识别鱼类</button>
+                                </div>
+                                <div class="upload-area-container">
+                                    <label for="fishImageUpload" class="upload-preview-box" id="uploadedImage">
+                                        <i class="fas fa-image"></i>
+                                        <span>(图片显示)</span>
+                                    </label>
+                                    <input type="file" id="fishImageUpload" accept="image/*" style="display: none;">
+                                    <div class="upload-action-row">
+                                        <label for="fishImageUpload" class="btn-choose-img">
+                                            <i class="fas fa-cloud-upload-alt"></i> 选择图片
+                                        </label>
+                                        <div class="upload-status-box">
+                                            <div id="uploadLoading">等待识别</div>
+                                            <div id="uploadFishName" style="display:none;"></div>
+                                            <div id="uploadFishConf" style="display:none;"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 下部：独立大块的识别历史 -->
+                        <div class="fish-recognition-bottom"
+                            style="margin-top: 1.5rem; display: flex; flex-direction: column; flex: 1;">
+                            <h3 style="text-align:center; margin-bottom:1rem; color:#e0f0ff;"><i
+                                    class="fas fa-history"></i> 识别历史</h3>
+                            <div class="history-table-box" style="flex: 1; overflow-y: auto;">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>时间</th>
+                                            <th>种类</th>
+                                            <th>置信度</th>
+                                            <th>次数</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="fishHistoryBody"></tbody>
+                                </table>
+                            </div>
+                            <div style="text-align:center; margin-top:1.2rem;">
+                                <button class="clear-history-btn-center" id="clearFishHistoryBtn"><i
+                                        class="fas fa-history"></i> 清空历史</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 鱼群图表布局 -->
+                    <div class="right-fish-layout">
+                        <div class="card fish-charts-card">
+                            <h3><i class="fas fa-chart-bar"></i> 鱼群统计</h3>
+                            <div id="fishPieChart" class="fishCharts"></div>
+                        </div>
+
+                        <div class="card fish-heatmap-card">
+                            <h3><i class="fas fa-map-marked-alt"></i> 鱼群密度图</h3>
+                            <div id="fishHeatmap" class="fishCharts"></div>
+                        </div>
+                    </div>
+
+                    <!-- 鱼类详情弹窗 -->
+                    <div id="fishDetailCard" class="card fish-detail-card">
+                        <div style="overflow: hidden; margin-bottom: 1rem;">
+                            <h3 id="detailFishName" style="float: left;"><i class="fas fa-fish"></i> 鱼类详情</h3>
+                            <button id="closeFishDetailBtn"
+                                style="float: right; background: none; border: none; font-size: 1.5rem; cursor: pointer; color: #e0f0ff;">&times;</button>
+                        </div>
+                        <div style="display: block; margin-bottom: 1rem;">
+                            <div style="text-align: center; margin-bottom: 1rem;">
+                                <div id="detailFishImage"
+                                    style="width: 100%; height: 200px; background: #113845; border-radius: 1rem; text-align: center; line-height: 200px; margin-bottom: 1rem;">
+                                    <i class="fas fa-fish"
+                                        style="font-size: 4rem; color: #46c5f0; vertical-align: middle;"></i>
+                                </div>
+                                <h4 id="detailFishScientific" style="color: #e0f0ff;"></h4>
+                            </div>
+                            <div style="margin-bottom: 1rem;">
+                                <h5 style="color: #8de05a; margin-bottom: 0.5rem;"><i class="fas fa-info-circle"></i> 特征
+                                </h5>
+                                <p id="detailFishFeatures" style="color: #e0f0ff;"></p>
+                            </div>
+                            <div style="margin-bottom: 1rem;">
+                                <h5 style="color: #8de05a; margin-bottom: 0.5rem;"><i class="fas fa-info-circle"></i>
+                                    生活习性</h5>
+                                <p id="detailFishHabitat" style="color: #e0f0ff; line-height: 1.5;"></p>
+                            </div>
+                            <div style="margin-bottom: 1rem;">
+                                <h5 style="color: #8de05a; margin-bottom: 0.5rem;"><i class="fas fa-chart-line"></i> 常见度
+                                </h5>
+                                <p id="detailFishFrequency" style="color: #e0f0ff;"></p>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="overlay"
+                        style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 999;">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 弹窗部分 -->
+    <div class="modal" id="waterQualityDetailModal" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>水质分析详情</h3>
+                <button class="close-btn" id="closeWaterQualityDetailBtn">&times;</button>
+            </div>
+            <div class="modal-body" id="waterQualityDetailContent"></div>
+        </div>
+    </div>
+    <div class="modal" id="abnormalDetailModal" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>异常详情</h3>
+                <button class="close-btn" id="closeDetailBtn">&times;</button>
+            </div>
+            <div class="modal-body" id="abnormalDetailContent"></div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+
+</html>
